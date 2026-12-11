@@ -1,0 +1,16 @@
+{
+  "description": "Autopilot: when a voiceover audio file or a video script is posted, remind Claude to run the full yt-video-pipeline workflow.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/detect_video_input.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

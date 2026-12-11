@@ -1,0 +1,7 @@
+{
+  "name": "yt-video-pipeline",
+  "version": "0.1.0",
+  "description": "Turn a voiceover audio file into a 1920x1080 YouTube video: faster-whisper word timestamps, Pixabay + Wikimedia Commons B-roll per beat, a reviewable manifest.json, and an FFmpeg render with Ken Burns stills, synced cuts and optional burned-in subtitles.",
+  "keywords": ["youtube", "video", "ffmpeg", "whisper", "b-roll", "pixabay", "wikimedia", "subtitles"],
+  "license": "MIT"
+}
