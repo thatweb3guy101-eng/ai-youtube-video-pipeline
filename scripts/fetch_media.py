@@ -57,6 +57,8 @@ class Http:
         self.s.headers["User-Agent"] = UA[:-1] + (f"; {contact})" if contact else ")")
         self.cache_dir = cache_dir
         self.last: dict[str, float] = {}
+        self.waited: dict[str, float] = {}       # rate-limit seconds spent, per site
+        self.wait_budget = float(os.environ.get("YTVP_WAIT_BUDGET", 600))
 
     def _pace(self, host: str, gap: float):
         wait = gap - (time.monotonic() - self.last.get(host, 0))
@@ -95,6 +97,13 @@ class Http:
                 except ValueError:
                     wait = 0
                 wait = min(max(wait, 2 ** min(attempt, 5)), 60)
+                site = ".".join(host.split(".")[-2:])
+                if r.status_code == 429 and self.waited.get(site, 0) + wait > self.wait_budget:
+                    raise SourceDisabled(
+                        f"{site} rate limits cost over {self.wait_budget:.0f}s this run; "
+                        "skipping it for the rest (raise YTVP_WAIT_BUDGET, set "
+                        "COMMONS_CONTACT, or rerun later with --beats)")
+                self.waited[site] = self.waited.get(site, 0) + wait
                 log(f"    HTTP {r.status_code} from {host}, waiting {wait:.0f}s")
                 time.sleep(wait)
                 continue
