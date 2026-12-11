@@ -58,7 +58,7 @@ def summary(m: dict) -> str:
             src = a.get("source", "local")[:9]
             pick = short(a.get("title") or Path(a.get("path", "")).name, 36)
             flags = []
-            if a.get("relevance") is not None and a["relevance"] < 0.5:
+            if a.get("relevance") is not None and a["relevance"] < 0.34:
                 flags.append("LOW")
                 flags_total["low"] += 1
             if a.get("share_alike"):
@@ -119,12 +119,14 @@ def make_thumbs(base: Path, m: dict, out_dir: Path) -> dict:
     return {b["id"]: p for b, p in zip(m["beats"], res)}
 
 
-def make_sheets(base: Path, m: dict, review: Path, per_sheet: int = 12) -> list[Path]:
+def make_sheets(base: Path, m: dict, review: Path, per_sheet: int = 12,
+                only: set[str] | None = None) -> list[Path]:
     thumbs = make_thumbs(base, m, review / "thumbs")
     lab_dir = review / "labels"
     lab_dir.mkdir(parents=True, exist_ok=True)
     sheets = []
-    beats = m["beats"]
+    beats = [b for b in m["beats"] if not only or b["id"] in only]
+    prefix = "recheck" if only else "sheet"
     for s in range(0, len(beats), per_sheet):
         chunk = beats[s:s + per_sheet]
         cells = []
@@ -153,7 +155,7 @@ def make_sheets(base: Path, m: dict, review: Path, per_sheet: int = 12) -> list[
         while len(cells) % 4:
             cells.append(blank)  # fill the last grid row
         cols = 4
-        sheet = review / f"sheet_{s // per_sheet + 1:02d}.png"
+        sheet = review / f"{prefix}_{s // per_sheet + 1:02d}.png"
         inputs = sum((["-i", str(c)] for c in cells), [])
         n = len(cells)
         stack = "".join(f"[{i}:v]" for i in range(n))
@@ -215,7 +217,7 @@ function stat() { const n = Object.keys(changes).length;
 function render() {
   const list = document.getElementById('list'); list.replaceChildren();
   for (const b of DATA.beats) {
-    const flagged = !b.pick || b.pick.share_alike || (b.pick.relevance ?? 1) < 0.5;
+    const flagged = !b.pick || b.pick.share_alike || (b.pick.relevance ?? 1) < 0.34;
     const row = $('section', {id: b.id, class: 'beat' + (b.pick ? '' : ' card') + (changes[b.id] ? ' changed' : ''), 'data-flag': flagged ? 1 : 0});
     const meta = $('div', {class: 'meta'}, $('b', {}, b.id), `${fmt(b.start)} – ${fmt(b.end)}`, $('br'), `${(b.end-b.start).toFixed(1)}s`);
     if (b.title) meta.append($('div', {class: 'chapter'}, '§ ' + b.title));
@@ -384,6 +386,8 @@ def main():
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--sheets", action="store_true")
     ap.add_argument("--per-sheet", type=int, default=12)
+    ap.add_argument("--beats", help="with --sheets: only these beat ids (comma separated), "
+                                    "written as review/recheck_NN.png")
     ap.add_argument("--html", action="store_true")
     ap.add_argument("--serve", nargs="?", const=8765, type=int, metavar="PORT")
     ap.add_argument("--apply", type=Path, metavar="FILE")
@@ -402,7 +406,10 @@ def main():
     if not (args.sheets or args.html or args.serve or args.apply) or args.summary:
         print(summary(m))
     if args.sheets:
-        for s in make_sheets(base, m, review, args.per_sheet):
+        only = set(args.beats.split(",")) if args.beats else None
+        for old in review.glob("recheck_*.png") if only else []:
+            old.unlink()
+        for s in make_sheets(base, m, review, args.per_sheet, only):
             print(s)
     if args.html or args.serve:
         write_html(base, m, review)

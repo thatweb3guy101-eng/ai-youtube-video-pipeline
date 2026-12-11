@@ -237,6 +237,11 @@ class Pixabay:
 
 # ---------------------------------------------------------------- wikimedia
 
+UNSAFE = re.compile(r"\b(sex|sexual|sexy|nude|nudity|naked|porn\w*|erotic\w*|fetish|"
+                    r"genital\w*|penis|vagina|breasts?|nipples?|dildo|vibrator|lingerie|"
+                    r"bdsm|xxx|hentai|corpse|gore|autopsy|beheading|execution)\b", re.I)
+
+
 class Wikimedia:
     name = "wikimedia"
     API = "https://commons.wikimedia.org/w/api.php"
@@ -278,6 +283,13 @@ class Wikimedia:
                     continue
                 lic, lic_url, author = self._meta(info)
                 if not lic or (not self.allow_sa and "SA" in lic.upper()):
+                    continue
+                # Commons has no safe-search: drop adult or graphic media by its text
+                meta = info.get("extmetadata") or {}
+                text = " ".join([p.get("title", ""),
+                                 str(meta.get("ImageDescription", {}).get("value", "")),
+                                 str(meta.get("Categories", {}).get("value", ""))])
+                if UNSAFE.search(text):
                     continue
                 # GFDL-only media must ship the full licence text; impractical for video
                 if not self.allow_gfdl and lic.upper().startswith("GFDL"):
@@ -358,7 +370,13 @@ def rank(cands: list[dict], beat: dict, min_dur: float, query: str | None = None
     beat_len = beat["end"] - beat["start"]
     terms = query_terms(query or beat.get("query") or "")
     for c in cands:
-        c["relevance"] = round(relevance(c, terms), 2)
+        r = relevance(c, terms)
+        used = c.get("query_used")
+        if used and used != (query or beat.get("query")):
+            # found by a fallback query (e.g. the video's topic): partial credit for
+            # matching that, so an on-topic shot beats a literal but unrelated match
+            r = max(r, 0.7 * relevance(c, query_terms(used)))
+        c["relevance"] = round(r, 2)
 
     def score(c):
         s = 0.0
@@ -389,11 +407,19 @@ def good(c: dict, terms: list[str]) -> bool:
     return relevance(c, terms) >= 0.34
 
 
-def simpler_queries(q: str) -> list[str]:
-    """The query itself, then shorter fallbacks: last two words, last word, first word."""
+def simpler_queries(q: str, topic: str = "") -> list[str]:
+    """The query itself, then fallbacks.
+
+    With a topic (manifest "topic_query", e.g. "factory"): the last two words, then the
+    topic itself. A lone word from a phrase is a poor fallback: "press" from "stamping
+    press" finds kettlebell presses. Without a topic: last two words, last word, first word."""
     words = [w for w in q.split() if w.lower() not in QUERY_STOP]
     out = [q]
-    for alt in (" ".join(words[-2:]), words[-1] if words else "", words[0] if words else ""):
+    if topic:
+        alts = (" ".join(words[-2:]), topic)
+    else:
+        alts = (" ".join(words[-2:]), words[-1] if words else "", words[0] if words else "")
+    for alt in alts:
         if alt and alt not in out:
             out.append(alt)
     return out[:4]
@@ -440,8 +466,8 @@ def parse_args():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", type=Path, default=Path("manifest.json"))
     ap.add_argument("--beats", help="comma-separated beat ids to process (default: all)")
-    ap.add_argument("--per-source", type=int, default=3,
-                    help="candidates to keep per source and media type (default 3)")
+    ap.add_argument("--per-source", type=int, default=6,
+                    help="candidates to keep per source and media type (default 6)")
     ap.add_argument("--refresh", action="store_true",
                     help="search again even if a beat already has candidates")
     ap.add_argument("--download-only", action="store_true",
@@ -549,7 +575,8 @@ def main():
                 primary = [s_ for s_ in sources if s_.name != "wikimedia"]
                 wiki = [s_ for s_ in sources if s_.name == "wikimedia"]
                 # 1. Pixabay: the query, then simpler versions until something fits
-                for attempt in simpler_queries(q):
+                topic = (m.get("topic_query") or "").strip()
+                for attempt in simpler_queries(q, topic):
                     hits = [c for src in primary for c in search(src, attempt)]
                     if any(good(c, query_terms(attempt)) for c in hits) or not primary:
                         break
@@ -558,7 +585,7 @@ def main():
                 n_good = sum(good(c, terms) for c in cands)
                 if wiki and wiki[0] in sources and (
                         wm_mode == "always" or n_good < args.fallback_min):
-                    for attempt in simpler_queries(q)[:2]:
+                    for attempt in simpler_queries(q, topic)[:2]:
                         hits = search(wiki[0], attempt)
                         if any(good(c, query_terms(attempt)) for c in hits) \
                                 or wiki[0] not in sources:

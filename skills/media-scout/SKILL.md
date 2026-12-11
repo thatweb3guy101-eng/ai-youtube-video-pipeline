@@ -14,7 +14,12 @@ the `transcribe-sync` skill.
 Read every beat's `text` in `manifest.json` and set its `query` to what a viewer
 should **see** while hearing it. Then set `query_source` to `"claude"`. Rules:
 
-- 1–3 concrete, filmable nouns: `steel coils warehouse`, not `cost of materials`.
+- 1–2 concrete, filmable nouns, in the words stock sites tag footage with:
+  `welder`, `forklift warehouse`, `robot arm`, `container ship`, `calculator money`.
+  Not abstract or technical phrases: `cost of materials` finds nothing, and
+  `stamping press` or `steel bars` match unrelated tags (kettlebell presses, ski T-bar
+  lifts). Tested on a 219-beat video: short tag-style queries were right about 90% of
+  the time; descriptive phrases were right about half the time.
 - For abstract lines, use a visual metaphor: "cash tied up for months" →
   `hourglass` or `padlock money`. "Growth kills you" → `cracked glass`.
 - Names and history: search the subject itself (`Toyota factory 1950s`,
@@ -24,6 +29,11 @@ should **see** while hearing it. Then set `query_source` to `"claude"`. Rules:
 - Set `media_type` to `"video"` when motion matters (machines, crowds, traffic),
   to `"image"` for places, objects and archival subjects, and leave `"any"` otherwise.
 - Keep the queries in English (both APIs index English best).
+
+- Set the manifest's top-level `topic_query` to the video's visual world in one or two
+  words (`factory`, `kitchen`, `city traffic`). When a query finds nothing relevant,
+  the search falls back to its last two words and then to this topic, so the beat
+  still gets an on-topic shot instead of a random literal match.
 
 Save the manifest. Don't change `start`, `end` or `id`.
 
@@ -39,7 +49,7 @@ Useful flags:
 - `--download-only` makes no searches and only fetches each beat's current pick (after swaps).
 - `--no-share-alike` excludes CC BY-SA media. Suggest it if the user will
   monetise or wants an all-rights-reserved video.
-- `--per-source 5` gives more choices per beat.
+- `--per-source 10` gives more choices per beat (default 6).
 - `--max-download-mb 150` skips huge Commons originals.
 - `--wikimedia always|fallback|off`: the default `fallback` only queries Commons when
   Pixabay finds nothing relevant. This keeps a 150-beat video well inside
@@ -74,6 +84,12 @@ neighbour, or is a text card. To fix one:
   in the manifest: read just that beat).
 - If none fits, write a better `query`, then run `--beats <id> --refresh`.
 - After changing `selected`, run `--download-only --beats <ids>`.
+- After a round of fixes, check just those beats:
+  `review.py --sheets --beats <ids>` writes `review/recheck_NN.png`.
+- When stock has nothing fitting (specialised machinery, abstract lines), reuse a
+  strong clip from a distant part of the video instead of accepting junk: set the
+  beat's `override` to that clip's `path` (from the other beat's chosen candidate) and
+  say so in `notes`. Keep reused clips at least a minute apart.
 Fix every clearly wrong pick (off-topic, wrong era or place, brand logos that clash
 with the narration, a near-duplicate of the previous beat); leave pure taste calls
 to the user.
