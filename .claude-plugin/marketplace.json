@@ -1,0 +1,11 @@
+{
+  "name": "ai-youtube-video-pipeline",
+  "owner": {"name": "thatweb3guy101-eng"},
+  "plugins": [
+    {
+      "name": "yt-video-pipeline",
+      "source": "./",
+      "description": "Voiceover and/or script to a 1920x1080 YouTube video: B-roll, captions, thumbnail and SEO upload kit"
+    }
+  ]
+}

@@ -99,12 +99,22 @@ export COMMONS_CONTACT="you@example.com"    # any email/URL you're OK sharing wi
 Install it where you run Claude Code (your computer, or a cloud environment's setup
 script), so it's there in every session.
 
-For one session:
+Permanent install from GitHub, in Claude Code:
+```
+/plugin marketplace add thatweb3guy101-eng/ai-youtube-video-pipeline
+/plugin install yt-video-pipeline@ai-youtube-video-pipeline
+```
+(Claude Code 2.1.275+ can do both in one step:
+`/plugin install yt-video-pipeline --marketplace thatweb3guy101-eng/ai-youtube-video-pipeline`.)
+If the repository is private, Claude Code needs your GitHub login (`gh auth login`
+or a git credential) to fetch it.
+
+To try it from a local copy instead:
+
 ```bash
 claude --plugin-dir ./yt-video-pipeline
 ```
-To install it permanently: in Claude Code, run `/plugin`, add a local
-marketplace that contains this folder, then install `yt-video-pipeline`. Then check:
+Then check the dependencies:
 ```bash
 python3 yt-video-pipeline/scripts/check_setup.py
 ```
