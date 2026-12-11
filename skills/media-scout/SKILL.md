@@ -18,8 +18,8 @@ should **see** while hearing it. Then set `query_source` to `"claude"`. Rules:
   `welder`, `forklift warehouse`, `robot arm`, `container ship`, `calculator money`.
   Not abstract or technical phrases: `cost of materials` finds nothing, and
   `stamping press` or `steel bars` match unrelated tags (kettlebell presses, ski T-bar
-  lifts). Tested on a 219-beat video: short tag-style queries were right about 90% of
-  the time; descriptive phrases were right about half the time.
+  lifts). Stock libraries have little specialised industrial footage, so expect
+  to reuse clips (see section 3) rather than to find an exact match for every beat.
 - For abstract lines, use a visual metaphor: "cash tied up for months" →
   `hourglass` or `padlock money`. "Growth kills you" → `cracked glass`.
 - Names and history: search the subject itself (`Toyota factory 1950s`,
